@@ -1,0 +1,21 @@
+[flake8]
+max-line-length = 88
+extend-ignore = E203, W503
+exclude =
+    .git,
+    .gitignore,
+    *.pot,
+    *.py[co],
+    __pycache__,
+    migrations,
+    venv,
+    .venv
+    settings.py,
+    __init__.py,
+ignore =
+    F401,
+    W291,
+    W293
+per-file-ignores =
+    # Django settings legitimately have long lines
+    core/core/settings.py: E501

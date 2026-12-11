@@ -1,0 +1,7 @@
+Django>=5.2,<5.3
+pillow==13.0.0
+psycopg==3.3.6
+psycopg-binary==3.3.6
+python-decouple==3.8
+whitenoise==6.12.0
+django_ckeditor_5

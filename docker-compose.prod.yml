@@ -1,0 +1,42 @@
+# Production-like stack. Create the env files first: ./commands/create_envs.sh prod
+# and edit envs/prod/django/.env and envs/prod/db/.env.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml exec backend python manage.py migrate
+#
+# Put a reverse proxy (nginx, traefik, caddy) in front of port 8000 to terminate
+# HTTPS, and set BEHIND_PROXY=True in envs/prod/django/.env. User uploads (MEDIA_ROOT) are NOT
+# served by Django when DEBUG=False: serve the `media` volume from the proxy or
+# use object storage.
+services:
+  db:
+    image: postgres:15-alpine
+    volumes:
+      - postgres_data:/var/lib/postgresql/data/
+    env_file:
+      - ./envs/prod/db/.env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: ./dockerfiles/prod/django/Dockerfile
+    env_file:
+      - ./envs/prod/django/.env
+    volumes:
+      - media:/usr/src/app/media
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  media:

@@ -1,0 +1,52 @@
+services:
+  db:
+    container_name: db
+    image: postgres:15-alpine
+    volumes:
+      - ./postgres/data:/var/lib/postgresql/data/
+    env_file:
+      - ./envs/dev/db/.env
+    expose:
+      - 5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: always
+
+  backend:
+    container_name: backend
+    build:
+      context: .
+      dockerfile: ./dockerfiles/dev/django/Dockerfile
+    command: sh -c "python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./core:/usr/src/app
+    working_dir: /usr/src/app
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./envs/dev/django/.env
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+
+  smtp4dev:
+    image: rnwood/smtp4dev:v3
+    restart: always
+    ports:
+      # Web interface (open http://localhost:5000 to read the emails Django sends)
+      - "5000:80"
+      # SMTP port for Django running outside docker (EMAIL_HOST=localhost EMAIL_PORT=2525)
+      - "2525:25"
+    volumes:
+      # This is where smtp4dev stores the database..
+      - smtp4dev-data:/smtp4dev
+    environment:
+      - ServerOptions__HostName=smtp4dev
+
+volumes:
+  postgres_data:
+  smtp4dev-data:

@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      SECRET_KEY: ci-only-insecure-key
+      DEBUG: "True"
+      DB_HOST: localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - run: pip install -r requirements/dev.txt
+      - name: Lint
+        run: |
+          black --check .
+          flake8 .
+      - name: Django checks
+        working-directory: core
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+      - name: Deploy checks (DEBUG=False)
+        working-directory: core
+        env:
+          DEBUG: "False"
+          SECRET_KEY: ci-only-key-with-more-than-fifty-characters-and-many-unique-chars-0123456789-abcdefghij
+          SECURE_HSTS_SECONDS: "31536000"
+        run: python manage.py check --deploy --fail-level WARNING
+      - name: Tests
+        working-directory: core
+        run: python manage.py test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create env files
+        run: bash commands/create_envs.sh all
+      - name: Build dev image
+        run: docker compose build backend
+      - name: Build prod image
+        run: docker build -f dockerfiles/prod/django/Dockerfile .

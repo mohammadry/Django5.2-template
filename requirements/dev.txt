@@ -1,0 +1,11 @@
+-r base.txt
+
+django-debug-toolbar==8.0.0
+
+# code quality
+black==26.10.1
+flake8==7.5.0
+pre-commit==4.7.0
+
+# fake data for `manage.py seed_users`
+Faker==40.44.0
